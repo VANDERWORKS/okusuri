@@ -147,7 +147,20 @@ h2{font-size:15px;color:var(--mut);margin:28px 0 10px;display:flex;align-items:c
 .cal .part{background:var(--soft);box-shadow:inset 0 -5px 0 var(--miss)}
 .cal .miss{background:transparent;border:2px solid var(--miss);color:var(--miss);font-weight:700}
 .cal .todo{background:var(--soft)}
-.cal .tdy::after{content:"";position:absolute;bottom:5px;width:5px;height:5px;border-radius:50%;background:currentColor}
+.cal .tdy{outline:2.5px solid var(--ink);outline-offset:-2.5px}
+.cal .dots{position:absolute;left:0;right:0;bottom:4px;display:flex;justify-content:center;gap:2px;pointer-events:none}
+.cal .dots i{width:7px;height:7px;border-radius:50%;border:1.5px solid var(--bg);box-sizing:content-box;font-style:normal}
+.cal .dots b{font-size:9px;line-height:9px;font-weight:700;color:inherit;margin-left:-1px}
+.cal button{padding-bottom:8px}
+.pleg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin-top:6px}
+.pleg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.ps{list-style:none;padding:0;margin:0}
+.ps li{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line)}
+.ps i{width:12px;height:12px;border-radius:50%;flex:none}
+.ps .n{flex:1;font-weight:700}
+.ps .c{font-size:20px;font-weight:700;white-space:nowrap}
+.ps .c small{font-size:13px;font-weight:500;color:var(--mut);margin-left:2px}
+.ps .l{font-size:13px;color:var(--mut);white-space:nowrap}
 .leg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin-top:12px}
 .leg i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
 .ml{list-style:none;padding:0;margin:0}
@@ -164,7 +177,9 @@ h2{font-size:15px;color:var(--mut);margin:28px 0 10px;display:flex;align-items:c
   </div>
   <div class="cal" id="cal"></div>
   <div class="leg"><span><i style="background:var(--pri)"></i>すべて済</span><span><i style="background:var(--soft);box-shadow:inset 0 -4px 0 var(--miss)"></i>一部飲み忘れ</span><span><i style="border:2px solid var(--miss)"></i>飲み忘れ</span></div>
-  <p class="note">日付をタップすると、その日の記録をつけ直せます。</p>
+  <div class="pleg" id="pleg"></div>
+  <p class="note">日付をタップすると、その日の記録（頓服の時刻や理由も）を見たり、つけ直したりできます。</p>
+  <div id="psum"></div>
   <h2>最近2週間の飲み忘れ</h2>
   <ul class="ml" id="misses"></ul>
 </section>
@@ -189,6 +204,10 @@ h2{font-size:15px;color:var(--mut);margin:28px 0 10px;display:flex;align-items:c
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .acts{display:flex;gap:10px;margin-top:26px;flex-wrap:wrap}
 .acts .btn{flex:1}
+.pcs{display:flex;gap:10px;flex-wrap:wrap}
+.pcs button{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;border:2px solid transparent}
+.pcs button[aria-pressed=true]{border-color:var(--ink)}
+.pcs i{width:30px;height:30px;border-radius:50%}
 .nq{display:grid;grid-template-columns:minmax(0,1fr) 8.5em;gap:10px}
 .mlx{font-weight:700;margin-right:8px;padding-right:8px;border-right:1.5px solid currentColor}
 .qt{font-size:.8em;font-weight:500;margin-left:8px;padding:1px 9px;border-radius:10px;border:1.5px solid currentColor;opacity:.85;white-space:nowrap;vertical-align:2px}
@@ -381,6 +400,20 @@ function prnSheet(rec,isNew){
   };
 }
 
+const PCOL=[['#d99a00','#ffc94d'],['#d1477a','#ff8fb3'],['#8b5a2b','#d9a066'],['#0e7f86','#5ed0d6'],['#5b6270','#b8bfcc']];
+const pcolIdx=m=>{
+  if(m.pc!=null)return m.pc;
+  const prns=S.meds.filter(x=>x.type==='prn'),used=prns.filter(x=>x.pc!=null).map(x=>x.pc);
+  const un=prns.filter(x=>x.pc==null);let k=un.findIndex(x=>x.id===m.id);if(k<0)k=un.length;
+  const free=PCOL.map((_,i)=>i).filter(i=>!used.includes(i));
+  return free.length?free[k%free.length]:k%PCOL.length;
+};
+const pcol=m=>{const c=PCOL[pcolIdx(m)%PCOL.length];return `light-dark(${c[0]},${c[1]})`};
+const prnDots=k=>{
+  const ds=S.meds.filter(m=>m.type==='prn').map(m=>({m,n:S.prn.filter(r=>r.id===m.id&&dayOf(r.t)===k).length})).filter(x=>x.n);
+  if(!ds.length)return '';
+  return `<span class="dots">${ds.slice(0,3).map(x=>`<i style="background:${pcol(x.m)}"></i>${x.n>1?`<b>${x.n}</b>`:''}`).join('')}</span>`;
+};
 function renderHist(){
   const[y,mo]=month.split('-').map(Number),first=new Date(y,mo-1,1),n=new Date(y,mo,0).getDate(),t=today();
   $('mlabel').textContent=`${y}年${mo}月`;
@@ -388,9 +421,14 @@ function renderHist(){
   let h=[...WD].map(w=>`<div class="wd">${w}</div>`).join('')+'<div></div>'.repeat(first.getDay());
   for(let d=1;d<=n;d++){
     const k=`${month}-${pad(d)}`,s=stat(k);
-    h+=`<button data-d="${k}" class="${s}${k===t?' tdy':''}" ${k>t?'disabled':''} aria-label="${jp(k)}">${d}</button>`;
+    const pd=prnDots(k);
+    h+=`<button data-d="${k}" class="${s}${k===t?' tdy':''}" ${k>t?'disabled':''} aria-label="${jp(k)}">${d}${pd}</button>`;
   }
   $('cal').innerHTML=h;
+  const prns=S.meds.filter(m=>m.type==='prn');
+  $('pleg').innerHTML=prns.map(m=>`<span><i style="background:${pcol(m)}"></i>${esc(m.name)}</span>`).join('');
+  const rows=prns.map(m=>{const rs=S.prn.filter(r=>r.id===m.id&&dayOf(r.t).slice(0,7)===month).sort((a,b)=>b.t-a.t);return{m,rs}});
+  $('psum').innerHTML=prns.length?`<h2>頓服（${Number(month.slice(5))}月）</h2><ul class="ps">${rows.map(({m,rs})=>`<li><i style="background:${pcol(m)}"></i><span class="n">${esc(m.name)}</span><span class="l">${rs.length?'最後 '+jp(dayOf(rs[0].t)):''}</span><span class="c">${rs.length}<small>回</small></span></li>`).join('')}</ul>`:'';
   const out=[];
   for(let i=1;i<=14;i++){const k=addDays(t,-i);const ms=itemsFor(k).filter(x=>!logOf(k,x));if(ms.length)out.push({k,ms})}
   $('misses').innerHTML=out.length?out.map(o=>`<li><button data-d="${o.k}"><span class="d">${jp(o.k)}</span><span class="w">${o.ms.map(x=>`${x.s.n} ${esc(x.m.name)}`).join('、')}</span></button></li>`).join(''):`<li style="color:var(--mut)">この2週間、飲み忘れはありません</li>`;
@@ -436,14 +474,15 @@ function editor(src){
     ${m.mode==='week'?`<div style="margin-top:8px">${seg('wk',[...WD].map((w,i)=>[String(i),w]),m.week.map(String))}</div>`:''}
     ${m.mode==='every'?`<div class="row" style="margin-top:8px"><select class="inp" id="ev" style="width:auto">${[2,3,4,5,6,7,14,28].map(n=>`<option value="${n}" ${n===m.every?'selected':''}>${n}日ごと</option>`).join('')}</select></div>`:''}
     <label class="fl" for="sd">飲み始める日</label><input class="inp" type="date" id="sd" value="${m.start}">
-    <label class="fl" for="ed">飲み終わる日（決まっていれば）</label><input class="inp" type="date" id="ed" value="${m.end}">`:''}
+    <label class="fl" for="ed">飲み終わる日（決まっていれば）</label><input class="inp" type="date" id="ed" value="${m.end}">`:`<span class="fl">カレンダーの色</span><div class="pcs">${PCOL.map((c,i)=>`<button type="button" data-pc="${i}" aria-pressed="${pcolIdx(m)===i}" aria-label="色${i+1}"><i style="background:light-dark(${c[0]},${c[1]})"></i></button>`).join('')}</div>`}
     <div class="err" id="er"></div>
     <div class="acts"><button class="btn ghost" data-x>やめる</button><button class="btn" id="sv">保存する</button></div>
     ${src?`<div class="acts" style="margin-top:12px"><button class="btn ghost" id="dl" style="border-color:var(--miss);color:var(--miss)">この薬を削除</button></div>`:''}`);
     const grab=()=>{m.name=$('nm').value;m.qty=$('qt').value.trim();if($('sd')){m.start=$('sd').value||today();m.end=$('ed').value;if($('ev'))m.every=+$('ev').value}};
     const sh=document.querySelector('.sh');
     sh.addEventListener('click',e=>{
-      const b=e.target.closest('[data-ty],[data-sl],[data-md],[data-wk],[data-ml]');if(!b)return;grab();
+      const b=e.target.closest('[data-ty],[data-sl],[data-md],[data-wk],[data-ml],[data-pc]');if(!b)return;grab();
+      if(b.dataset.pc!==undefined)m.pc=+b.dataset.pc;
       if(b.dataset.ml!==undefined)m.meal=b.dataset.ml;
       if(b.dataset.ty)m.type=b.dataset.ty;
       if(b.dataset.sl){const k=b.dataset.sl;m.slots=m.slots.includes(k)?m.slots.filter(x=>x!==k):[...m.slots,k]}
@@ -455,6 +494,7 @@ function editor(src){
       grab();m.name=m.name.trim();
       const er=!m.name?'薬の名前を入れてください':m.type==='reg'&&!m.slots.length?'飲むタイミングを1つ以上選んでください':m.type==='reg'&&m.mode==='week'&&!m.week.length?'曜日を1つ以上選んでください':m.end&&m.end<m.start?'飲み終わる日が飲み始める日より前になっています':'';
       if(er){$('er').textContent=er;return}
+      if(m.type==='prn'&&m.pc==null)m.pc=pcolIdx(m);
       const i=S.meds.findIndex(x=>x.id===m.id);if(i<0)S.meds.push(m);else S.meds[i]=m;
       save();closeSheet();renderAll();
     };
