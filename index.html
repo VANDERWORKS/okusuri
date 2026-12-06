@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>おくすり</title>
-<meta name="theme-color" content="#2456c9">
+<meta name="theme-color" content="#2e8b57">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="おくすり">
@@ -20,7 +20,7 @@
    PICTURE: 今日の時間帯ごとの大きなカード自体が絵
    COLOUR and TYPE: 白地、深い青を「済」、朱色を「飲み忘れ」だけに。Zen Maru Gothic
    LAYOUT: 1カラム、下にタブ。押す場所は大きく */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#11151c);--card:light-dark(#f4f4f2,#1b2029);--ink:light-dark(#1b2130,#eef1f6);--mut:light-dark(#646b78,#9aa3b2);--pri:light-dark(#2456c9,#7aa0ff);--on:light-dark(#ffffff,#0d1422);--miss:light-dark(#cf3f32,#ff8577);--line:light-dark(#e1e3e8,#2a313d);--soft:color-mix(in srgb,var(--pri) 12%,var(--bg))}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#11151c);--card:light-dark(#f4f4f2,#1b2029);--ink:light-dark(#1b2130,#eef1f6);--mut:light-dark(#646b78,#9aa3b2);--pri:light-dark(#2e8b57,#6fd39b);--on:light-dark(#ffffff,#0d1422);--miss:light-dark(#cf3f32,#ff8577);--line:light-dark(#e1e3e8,#2a313d);--soft:color-mix(in srgb,var(--pri) 12%,var(--bg))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{touch-action:manipulation}
@@ -386,15 +386,15 @@ const desc=m=>{
   const dy=m.mode==='week'?'毎週 '+m.week.slice().sort().map(i=>WD[i]).join('・'):m.mode==='every'?`${m.every}日ごと`:'毎日';
   return `${dy}　${sl}${mt}${m.end?`　${pk(m.end).getMonth()+1}/${pk(m.end).getDate()}まで`:''}`;
 };
-const THEMES=[['blue','青','#2456c9','#7aa0ff'],['green','緑','#2e8b57','#6fd39b'],['teal','青緑','#0e7f86','#5ed0d6'],['pink','ピンク','#c9426a','#ff8fb0'],['purple','紫','#6a48b8','#b49bff'],['ink','墨','#3a4150','#c5cbd6']];
+const THEMES=[['green','緑','#2e8b57','#6fd39b'],['blue','青','#2456c9','#7aa0ff'],['teal','青緑','#0e7f86','#5ed0d6'],['pink','ピンク','#c9426a','#ff8fb0'],['purple','紫','#6a48b8','#b49bff'],['ink','墨','#3a4150','#c5cbd6']];
 function applyTheme(){
-  const t=THEMES.find(x=>x[0]===S.theme)||THEMES[0];
+  const t=THEMES.find(x=>x[0]===(S.theme||'green'))||THEMES[0];
   document.documentElement.style.setProperty('--pri',`light-dark(${t[2]},${t[3]})`);
   const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=t[2];
 }
 $('themes').addEventListener('click',e=>{const b=e.target.closest('[data-th]');if(!b)return;S.theme=b.dataset.th;save();applyTheme();renderSet()});
 function renderSet(){
-  const cur=S.theme||'blue';
+  const cur=S.theme||'green';
   $('themes').innerHTML=THEMES.map(t=>`<button data-th="${t[0]}" aria-pressed="${t[0]===cur}"><i style="background:light-dark(${t[2]},${t[3]})"></i>${t[1]}</button>`).join('');
   $('medList').innerHTML=S.meds.length?S.meds.map(m=>`<button class="mc" data-ed="${esc(m.id)}"><div><b>${esc(m.name)}${qt(m)}</b><span>${esc(desc(m))}</span></div><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>`).join(''):`<p class="note">まだ登録がありません。</p>`;
 }
