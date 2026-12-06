@@ -212,7 +212,10 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const pad=n=>String(n).padStart(2,'0');
 const dk=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const pk=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
-const today=()=>dk(new Date());
+const DAY_START=4;
+const today=()=>{const d=new Date();d.setHours(d.getHours()-DAY_START);return dk(d)};
+const dayOf=t=>dk(new Date(t-DAY_START*36e5));
+const atTime=(k,h,mi)=>{const d=pk(k);d.setHours(h,mi,0,0);if(h<DAY_START)d.setDate(d.getDate()+1);return d.getTime()};
 const addDays=(k,n)=>{const d=pk(k);d.setDate(d.getDate()+n);return dk(d)};
 const between=(a,b)=>Math.round((pk(b)-pk(a))/864e5);
 const jp=k=>{const d=pk(k);return `${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`};
@@ -248,7 +251,7 @@ const stat=k=>{
 
 function renderToday(){
   const t=today(),isT=cur===t,past=cur<t;
-  $('dlabel').innerHTML=`${jp(cur)}<small>${isT?'今日':'<button id="goT">今日に戻る</button>'}</small>`;
+  $('dlabel').innerHTML=`${jp(cur)}<small>${isT?(new Date().getHours()<DAY_START?'今日（朝4時までは前の日として記録）':'今日'):'<button id="goT">今日に戻る</button>'}</small>`;
   $('next').disabled=cur>=t;
   const gt=$('goT');if(gt)gt.onclick=()=>{cur=today();renderToday()};
   const it=itemsFor(cur),prns=S.meds.filter(m=>m.type==='prn');
@@ -286,7 +289,7 @@ function renderPrn(prns){
   const isT=cur===today();
   $('prnBox').innerHTML=`<h2><svg class="i" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="8" rx="4"/><path d="M12 8v8"/></svg>必要なときだけ飲む薬</h2>`+prns.map(m=>{
     const all=S.prn.filter(r=>r.id===m.id).sort((a,b)=>b.t-a.t);
-    const last=all[0],day=all.filter(r=>dk(new Date(r.t))===cur).sort((a,b)=>a.t-b.t);
+    const last=all[0],day=all.filter(r=>dayOf(r.t)===cur).sort((a,b)=>a.t-b.t);
     let el='まだ記録がありません';
     if(last){const e=elapsed(Date.now()-last.t);el=e?`前回から <b>${e}</b>（${hm(last.t)}）`:`前回 ${jp(dk(new Date(last.t)))} ${hm(last.t)}`}
     return `<div class="prn"><div class="top"><span class="nm">${esc(m.name)}${qt(m)}</span><button class="btn" data-prn="${esc(m.id)}">${isT?'飲んだ':'記録を追加'}</button></div><div class="el">${mp(m)}${el}</div>${day.length?`<ul class="pl">${day.map(r=>`<li><button data-rid="${esc(r.rid)}"><span class="tm">${hm(r.t)}</span><span class="${r.memo?'':'mut'}">${r.memo?esc(r.memo):'理由を書く'}</span></button></li>`).join('')}</ul><div class="note" style="margin-top:6px">タップすると理由の記入や取り消しができます</div>`:''}</div>`;
@@ -312,7 +315,7 @@ function doseSheet(at,k){
   <div class="acts"><button class="btn ghost" data-x>やめる</button><button class="btn" id="dOk">保存する</button></div>
   <div class="acts" style="margin-top:12px"><button class="btn ghost" id="dDel" style="border-color:var(--miss);color:var(--miss)">この記録を取り消す</button></div>`);
   $('dOk').onclick=()=>{
-    const v=$('dt').value;if(v){const[h,mi]=v.split(':').map(Number);const d=pk(at);d.setHours(h,mi,0,0);rec.t=d.getTime()}
+    const v=$('dt').value;if(v){const[h,mi]=v.split(':').map(Number);rec.t=atTime(at,h,mi)}
     save();closeSheet();renderToday();
   };
   $('dDel').onclick=()=>{
@@ -340,7 +343,7 @@ document.addEventListener('animationend',e=>e.target.classList.remove('enter','f
 function prnSheet(rec,isNew){
   const m=S.meds.find(x=>x.id===rec.id),d0=new Date(rec.t);
   const recent=[...new Set(S.prn.filter(x=>x.id===rec.id&&x.memo&&x.rid!==rec.rid).sort((a,b)=>b.t-a.t).map(x=>x.memo))].slice(0,6);
-  openSheet(`<h3>${esc(m?m.name:'')}${m?qt(m):''}</h3><div class="note" style="margin:0">${esc(jp(dk(d0)))}</div>
+  openSheet(`<h3>${esc(m?m.name:'')}${m?qt(m):''}</h3><div class="note" style="margin:0">${esc(jp(dayOf(rec.t)))}</div>
   <label class="fl" for="tm">飲んだ時刻</label><input class="inp" type="time" id="tm" value="${pad(d0.getHours())}:${pad(d0.getMinutes())}">
   <label class="fl" for="mm">飲んだ理由（備考）</label><input class="inp" id="mm" value="${esc(rec.memo||'')}" placeholder="例：頭痛、生理痛" autocomplete="off">
   ${recent.length?`<div class="chips" id="rc">${recent.map(s=>`<button type="button" class="chip" data-memo="${esc(s)}">${esc(s)}</button>`).join('')}</div>`:''}
@@ -349,7 +352,7 @@ function prnSheet(rec,isNew){
   const rc=$('rc');if(rc)rc.onclick=e=>{const b=e.target.closest('[data-memo]');if(b)$('mm').value=b.dataset.memo};
   $('pOk').onclick=()=>{
     const[h,mi]=($('tm').value||`${d0.getHours()}:${d0.getMinutes()}`).split(':').map(Number);
-    const d=new Date(d0);d.setHours(h,mi,0,0);rec.t=d.getTime();rec.memo=$('mm').value.trim();
+    rec.t=atTime(dayOf(rec.t),h,mi);rec.memo=$('mm').value.trim();
     if(isNew)S.prn.push(rec);save();closeSheet();renderToday();
   };
   if(!isNew)$('pDel').onclick=()=>{
@@ -470,7 +473,7 @@ function loadDemo(){
   S.logs[t]={'d1|am':{t:pk(t).getTime()+8*36e5+12*6e4,late:false}};
   S.prn.push({rid:uid(),id:'d3',t:Date.now()-26*36e5,memo:'頭痛'});
   const pt=Date.now()-(3*60+20)*6e4;
-  S.prn.push({rid:uid(),id:'d3',t:dk(new Date(pt))===t?pt:pk(t).getTime()+60*6e4,memo:''});
+  S.prn.push({rid:uid(),id:'d3',t:dayOf(pt)===t?pt:pk(t).getTime()+60*6e4,memo:''});
   save();renderAll();
 }
 
