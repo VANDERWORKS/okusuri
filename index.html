@@ -73,7 +73,7 @@ h2{font-size:15px;color:var(--mut);margin:28px 0 10px;display:flex;align-items:c
 .sum.miss b{color:var(--miss)}
 .sum.none{background:var(--card)}
 .slot{--c:var(--pri)}
-.s-am{--c:light-dark(#d4621c,#ffa766)}.s-noon{--c:light-dark(#1a84bb,#6cc6f0)}.s-pm{--c:light-dark(#3a4ab3,#9aa6ff)}.s-bed{--c:light-dark(#7746ad,#c99ef5)}
+.s-any{--c:light-dark(#3d7f8a,#7fc8d3)}.s-am{--c:light-dark(#d4621c,#ffa766)}.s-noon{--c:light-dark(#1a84bb,#6cc6f0)}.s-pm{--c:light-dark(#3a4ab3,#9aa6ff)}.s-bed{--c:light-dark(#7746ad,#c99ef5)}
 .slot h2{color:var(--c)}
 .slot h2 .tag{display:inline-flex;align-items:center;gap:6px;padding:4px 12px 4px 8px;border-radius:14px;background:color-mix(in srgb,var(--c) 14%,var(--bg))}
 .slot .card{background:color-mix(in srgb,var(--c) 7%,var(--card))}
@@ -242,7 +242,7 @@ h2{font-size:15px;color:var(--mut);margin:28px 0 10px;display:flex;align-items:c
 <script>
 {
 const KEY='okusuri.v1';
-const SLOTS=[{k:'am',n:'朝',ic:'<path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 5v3M5.6 9.6 7 11M18.4 9.6 17 11"/>'},{k:'noon',n:'昼',ic:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'},{k:'pm',n:'夜',ic:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'},{k:'bed',n:'寝る前',ic:'<path d="M3 19V7M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="12" r="1.6"/>'}];
+const SLOTS=[{k:'any',n:'いつでも',h:'1日1回',ic:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'},{k:'am',n:'朝',ic:'<path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 5v3M5.6 9.6 7 11M18.4 9.6 17 11"/>'},{k:'noon',n:'昼',ic:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'},{k:'pm',n:'夜',ic:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>'},{k:'bed',n:'寝る前',ic:'<path d="M3 19V7M3 15h18v4M21 15v-2a3 3 0 0 0-3-3h-7v5"/><circle cx="7" cy="12" r="1.6"/>'}];
 const WD='日月火水木金土';
 const CHECK='<svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const $=id=>document.getElementById(id);
@@ -276,8 +276,9 @@ const sched=(m,k)=>{
   if(m.mode==='every')return between(m.start,k)%m.every===0;
   return true;
 };
-const itemsFor=k=>{const out=[];for(const s of SLOTS)for(const m of S.meds)if(m.slots.includes(s.k)&&sched(m,k))out.push({m,s});return out};
-const logOf=(k,i)=>(S.logs[k]||{})[i.m.id+'|'+i.s.k];
+const itemsFor=k=>{const out=[];for(const s of SLOTS)for(const m of S.meds)if(m.slots.includes(s.k)&&sched(m,k)){const n=s.k==='any'?(m.times||1):1;for(let j=1;j<=n;j++)out.push({m,s,n:j,tot:n})}return out};
+const ikey=i=>i.m.id+'|'+i.s.k+(i.n>1?'#'+i.n:'');
+const logOf=(k,i)=>(S.logs[k]||{})[ikey(i)];
 const stat=k=>{
   const it=itemsFor(k);if(!it.length)return '';
   const t=today();if(k>t)return 'fut';
@@ -307,11 +308,12 @@ function renderToday(){
   $('sum').innerHTML=sum;
   $('slots').innerHTML=SLOTS.map(s=>{
     const g=it.filter(i=>i.s===s);if(!g.length)return '';
-    return `<div class="slot s-${s.k}"><h2><span class="tag"><svg class="i" viewBox="0 0 24 24">${s.ic}</svg>${s.n}</span></h2>`+g.map(i=>{
-      const l=logOf(cur,i),key=i.m.id+'|'+s.k;
+    const ts=[...new Set(g.map(i=>i.tot))],hd=s.k==='any'?(ts.length===1?`1日${ts[0]}回`:'いつでも'):(s.h||s.n);
+    return `<div class="slot s-${s.k}"><h2><span class="tag"><svg class="i" viewBox="0 0 24 24">${s.ic}</svg>${hd}</span></h2>`+g.map(i=>{
+      const l=logOf(cur,i),key=ikey(i),nth=i.tot>1?`${i.n}回目｜`:'';
       const cls=l?'done':past?'miss':'';
-      const st=l?`${hm(l.t)} 済${l.late?'（あとで記入）':''}<span class="ed">時刻を変える</span>`:past?'飲み忘れ（タップで記録）':'タップで記録';
-      return `<button class="card ${cls}" data-k="${esc(key)}" aria-pressed="${!!l}"><span class="bx">${CHECK}</span><span><span class="nm">${esc(i.m.name)}${qt(i.m)}</span><span class="st">${mp(i.m)}${st}</span></span></button>`;
+      const st=l?`${hm(l.t)} 済${l.late?'（あとで記入）':''}<span class="ed">時刻を変える</span>`:past?'飲み忘れ（タップで記録）':(s.k==='any'&&i.tot===1?'いつでもOK｜タップで記録':'タップで記録');
+      return `<button class="card ${cls}" data-k="${esc(key)}" aria-pressed="${!!l}"><span class="bx">${CHECK}</span><span><span class="nm">${esc(i.m.name)}${qt(i.m)}</span><span class="st">${nth?`<b class="mlx">${i.n}回目</b>`:""}${mp(i.m)}${st}</span></span></button>`;
     }).join('')+'</div>';
   }).join('');
   renderPrn(prns);
@@ -336,19 +338,21 @@ function renderPrn(prns){
 
 $('slots').addEventListener('click',e=>{
   const b=e.target.closest('.card');if(!b)return;
-  const k=b.dataset.k,day=(S.logs[cur]=S.logs[cur]||{});
+  let k=b.dataset.k;const day=(S.logs[cur]=S.logs[cur]||{});
   const at=cur;
   if(day[k]){doseSheet(at,k);return}
+  const[mid,sk0]=k.split('|');
+  if(sk0.startsWith('any')){const md=S.meds.find(x=>x.id===mid),n=md&&md.times||1;for(let j=1;j<=n;j++){const kk=mid+'|any'+(j>1?'#'+j:'');if(!day[kk]){k=kk;break}}}
   let t=Date.now();
-  if(at!==today()){const d=pk(at);d.setHours(DEFH[k.split('|')[1]]||12,0,0,0);t=d.getTime()}
+  if(at!==today()){const d=pk(at);d.setHours(DEFH[k.split('|')[1].split('#')[0]]||12,0,0,0);t=d.getTime()}
   day[k]={t,late:at!==today()};save();renderToday();
   toast(`${hm(t)} に記録しました`,'時刻を変える',()=>doseSheet(at,k));
 });
-const DEFH={am:8,noon:12,pm:19,bed:22};
+const DEFH={any:12,am:8,noon:12,pm:19,bed:22};
 function doseSheet(at,k){
   const rec=(S.logs[at]||{})[k];if(!rec)return;
-  const[id,sk]=k.split('|'),m=S.meds.find(x=>x.id===id),sl=SLOTS.find(x=>x.k===sk),d0=new Date(rec.t);
-  openSheet(`<h3>${esc(m?m.name:'')}${m?qt(m):''}</h3><div class="note" style="margin:0">${esc(jp(at))}　${sl?sl.n:''}</div>
+  const[id,sk2]=k.split('|'),[sk,nn]=sk2.split('#'),m=S.meds.find(x=>x.id===id),sl=SLOTS.find(x=>x.k===sk),d0=new Date(rec.t);
+  openSheet(`<h3>${esc(m?m.name:'')}${m?qt(m):''}</h3><div class="note" style="margin:0">${esc(jp(at))}　${sl?sl.n:''}${nn?`（${nn}回目）`:(m&&m.times>1&&sk==='any'?'（1回目）':'')}</div>
   <label class="fl" for="dt">飲んだ時刻</label><input class="inp" type="time" id="dt" value="${pad(d0.getHours())}:${pad(d0.getMinutes())}">
   <div class="acts"><button class="btn ghost" data-x>やめる</button><button class="btn" id="dOk">保存する</button></div>
   <div class="acts" style="margin-top:12px"><button class="btn ghost" id="dDel" style="border-color:var(--miss);color:var(--miss)">この記録を取り消す</button></div>`);
@@ -431,7 +435,7 @@ function renderHist(){
   $('psum').innerHTML=prns.length?`<h2>頓服（${Number(month.slice(5))}月）</h2><ul class="ps">${rows.map(({m,rs})=>`<li><i style="background:${pcol(m)}"></i><span class="n">${esc(m.name)}</span><span class="l">${rs.length?'最後 '+jp(dayOf(rs[0].t)):''}</span><span class="c">${rs.length}<small>回</small></span></li>`).join('')}</ul>`:'';
   const out=[];
   for(let i=1;i<=14;i++){const k=addDays(t,-i);const ms=itemsFor(k).filter(x=>!logOf(k,x));if(ms.length)out.push({k,ms})}
-  $('misses').innerHTML=out.length?out.map(o=>`<li><button data-d="${o.k}"><span class="d">${jp(o.k)}</span><span class="w">${o.ms.map(x=>`${x.s.n} ${esc(x.m.name)}`).join('、')}</span></button></li>`).join(''):`<li style="color:var(--mut)">この2週間、飲み忘れはありません</li>`;
+  $('misses').innerHTML=out.length?out.map(o=>`<li><button data-d="${o.k}"><span class="d">${jp(o.k)}</span><span class="w">${o.ms.map(x=>`${x.s.n} ${esc(x.m.name)}${x.tot>1?`（${x.n}回目）`:''}`).join('、')}</span></button></li>`).join(''):`<li style="color:var(--mut)">この2週間、飲み忘れはありません</li>`;
 }
 const jump=e=>{const b=e.target.closest('[data-d]');if(!b||b.disabled)return;cur=b.dataset.d;show('today')};
 $('cal').addEventListener('click',jump);$('misses').addEventListener('click',jump);
@@ -442,7 +446,7 @@ $('mnext').onclick=()=>{if(month<today().slice(0,7)){shiftM(1);play([$('mlabel')
 const desc=m=>{
   const mt=m.meal?`　${mealN(m)}`:'';
   if(m.type==='prn')return '必要なときだけ'+mt;
-  const sl=SLOTS.filter(s=>m.slots.includes(s.k)).map(s=>s.n).join('・');
+  const sl=SLOTS.filter(s=>m.slots.includes(s.k)).map(s=>s.k==='any'?`いつでも 1日${m.times||1}回`:s.n).join('・');
   const dy=m.mode==='week'?'毎週 '+m.week.slice().sort().map(i=>WD[i]).join('・'):m.mode==='every'?`${m.every}日ごと`:'毎日';
   return `${dy}　${sl}${mt}${m.end?`　${pk(m.end).getMonth()+1}/${pk(m.end).getDate()}まで`:''}`;
 };
@@ -470,6 +474,7 @@ function editor(src){
     <span class="fl">食事との関係</span>${seg('ml',MEAL,m.meal||'')}
     <span class="fl">飲み方</span>${seg('ty',[['reg','決まった時間に飲む'],['prn','必要なときだけ']],m.type)}
     ${m.type==='reg'?`<span class="fl">飲むタイミング（複数選べます）</span>${seg('sl',SLOTS.map(s=>[s.k,s.n]),m.slots)}
+    ${m.slots.includes('any')?`<span class="fl">1日に飲む回数</span>${seg('tm',[1,2,3,4].map(n=>[String(n),n+'回']),String(m.times||1))}`:''}
     <span class="fl">飲む日</span>${seg('md',[['daily','毎日'],['week','曜日を決める'],['every','◯日ごと']],m.mode)}
     ${m.mode==='week'?`<div style="margin-top:8px">${seg('wk',[...WD].map((w,i)=>[String(i),w]),m.week.map(String))}</div>`:''}
     ${m.mode==='every'?`<div class="row" style="margin-top:8px"><select class="inp" id="ev" style="width:auto">${[2,3,4,5,6,7,14,28].map(n=>`<option value="${n}" ${n===m.every?'selected':''}>${n}日ごと</option>`).join('')}</select></div>`:''}
@@ -481,11 +486,12 @@ function editor(src){
     const grab=()=>{m.name=$('nm').value;m.qty=$('qt').value.trim();if($('sd')){m.start=$('sd').value||today();m.end=$('ed').value;if($('ev'))m.every=+$('ev').value}};
     const sh=document.querySelector('.sh');
     sh.addEventListener('click',e=>{
-      const b=e.target.closest('[data-ty],[data-sl],[data-md],[data-wk],[data-ml],[data-pc]');if(!b)return;grab();
+      const b=e.target.closest('[data-ty],[data-sl],[data-md],[data-wk],[data-ml],[data-pc],[data-tm]');if(!b)return;grab();
+      if(b.dataset.tm)m.times=+b.dataset.tm;
       if(b.dataset.pc!==undefined)m.pc=+b.dataset.pc;
       if(b.dataset.ml!==undefined)m.meal=b.dataset.ml;
       if(b.dataset.ty)m.type=b.dataset.ty;
-      if(b.dataset.sl){const k=b.dataset.sl;m.slots=m.slots.includes(k)?m.slots.filter(x=>x!==k):[...m.slots,k]}
+      if(b.dataset.sl){const k=b.dataset.sl;if(k==='any')m.slots=m.slots.includes('any')?[]:['any'];else{const o=m.slots.filter(x=>x!=='any');m.slots=o.includes(k)?o.filter(x=>x!==k):[...o,k]}}
       if(b.dataset.md)m.mode=b.dataset.md;
       if(b.dataset.wk){const k=+b.dataset.wk;m.week=m.week.includes(k)?m.week.filter(x=>x!==k):[...m.week,k]}
       const y=sh.scrollTop;draw();document.querySelector('.sh').scrollTop=y;
