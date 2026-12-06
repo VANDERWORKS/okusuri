@@ -11,6 +11,13 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
+<meta name="description" content="薬を飲んだか1タップで記録。開くと今日あと何件か一目でわかる。無料・登録不要。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="おくすり">
+<meta property="og:description" content="「薬、もう飲んだっけ？」がなくなる記録アプリ。飲んだらタップするだけ。無料・登録不要。">
+<meta property="og:url" content="https://vanderworks.github.io/okusuri/">
+<meta property="og:image" content="https://vanderworks.github.io/okusuri/ogp.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
@@ -100,6 +107,17 @@ h2{font-size:15px;color:var(--mut);margin:28px 0 10px;display:flex;align-items:c
 .pl .mut{color:var(--pri);text-decoration:underline;font-size:15px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .chip{min-height:36px;padding:0 14px;border-radius:18px;background:var(--bg);border:1.5px solid var(--line);font-size:15px;white-space:nowrap}
+.a2{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:18px;border:1.5px dashed var(--pri);margin:10px 0 2px}
+.a2 svg{width:40px;height:40px;flex:none}
+.a2 div{flex:1;font-size:14px;line-height:1.4}
+.a2 b{display:block;font-size:15px}
+.a2 .lk{color:var(--pri);text-decoration:underline;font-weight:700;font-size:14px;min-height:32px}
+.a2 .cl{width:36px;height:36px;display:grid;place-items:center;color:var(--mut);flex:none}
+.gd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.gd figure{margin:0;background:var(--card);border-radius:16px;padding:10px 10px 12px}
+.gd svg{width:100%;height:auto;display:block;background:#f7f8fa;border-radius:10px}
+.gd figcaption{font-size:14px;margin-top:8px;line-height:1.4;display:flex;gap:6px}
+.gd figcaption b{flex:none;width:22px;height:22px;border-radius:50%;background:var(--pri);color:var(--on);display:grid;place-items:center;font-size:13px}
 .empty{padding:28px 20px;border-radius:22px;background:var(--card);text-align:center}
 .empty p{margin:0 0 16px}
 .note{font-size:13px;color:var(--mut);margin-top:10px}
@@ -110,6 +128,7 @@ h2{font-size:15px;color:var(--mut);margin:28px 0 10px;display:flex;align-items:c
     <div class="dl" id="dlabel"></div>
     <button id="next" aria-label="次の日"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
+  <div id="a2hs"></div>
   <div id="sumMark" style="height:1px"></div>
   <div id="sum"></div>
   <div id="slots"></div>
@@ -447,6 +466,42 @@ function editor(src){
   draw();
 }
 
+function guideSteps(hl){
+  const H=`style="stroke:${hl};fill:none;stroke-width:4"`;
+  const T=(x,y,s,w,txt,a)=>`<text x="${x}" y="${y}" style="font-size:${s}px;font-weight:${w};fill:#1b2130" ${a||''}>${txt}</text>`;
+  const row=(y,icon,txt,on)=>`<rect x="14" y="${y}" width="172" height="34" rx="9" style="fill:${on?'#ffffff':'#f1f2f4'}"/>${on?`<rect x="10" y="${y-4}" width="180" height="42" rx="12" ${H}/>`:''}<g transform="translate(26 ${y+7})" style="stroke:#1b2130;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round">${icon}</g>${T(54,y+23,13,on?700:500,txt)}`;
+  const share='<rect x="2" y="7" width="16" height="13" rx="2"/><path d="M10 1v12M6 5l4-4 4 4"/>';
+  const plus='<rect x="1" y="2" width="18" height="18" rx="4"/><path d="M10 7v8M6 11h8"/>';
+  const book='<path d="M3 3h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H3zM19 3h-4a3 3 0 0 0-3 3"/>';
+  const find='<circle cx="8" cy="9" r="6"/><path d="M13 14l5 5"/>';
+  const copy='<rect x="6" y="6" width="12" height="13" rx="2"/><path d="M3 15V3h10"/>';
+  const bag='<rect x="0" y="0" width="44" height="44" rx="11" style="fill:#e6f4ec"/><rect x="10" y="6" width="24" height="33" rx="2" style="fill:#fff;stroke:#2e8b57;stroke-width:2"/><rect x="11" y="7" width="22" height="7" style="fill:#2e8b57"/><text x="22" y="30" text-anchor="middle" style="font-size:6.6px;font-weight:700;fill:#2e8b57">くすり</text>';
+  const s1=`<svg viewBox="0 0 200 150"><rect x="14" y="12" width="172" height="10" rx="5" style="fill:#e3e5ea"/><rect x="14" y="32" width="120" height="10" rx="5" style="fill:#e3e5ea"/><rect x="14" y="52" width="150" height="10" rx="5" style="fill:#e3e5ea"/>
+    <rect x="12" y="92" width="122" height="40" rx="20" style="fill:#fff;stroke:#d5d8de;stroke-width:1.5"/>${T(73,117,12,500,'github.io','text-anchor="middle"')}
+    <circle cx="164" cy="112" r="20" style="fill:#fff;stroke:#d5d8de;stroke-width:1.5"/><circle cx="156" cy="112" r="2.4" style="fill:#1b2130"/><circle cx="164" cy="112" r="2.4" style="fill:#1b2130"/><circle cx="172" cy="112" r="2.4" style="fill:#1b2130"/><circle cx="164" cy="112" r="27" ${H}/></svg>`;
+  const s2=`<svg viewBox="0 0 200 150">${row(12,share,'共有',true)}${row(58,book,'ブックマークに追加')}${row(100,find,'ページを検索')}</svg>`;
+  const s3=`<svg viewBox="0 0 200 150">${row(12,copy,'コピー')}${row(58,plus,'ホーム画面に追加',true)}${row(104,book,'リーディングリスト')}</svg>`;
+  let g='';for(let i=0;i<8;i++){const x=16+(i%4)*46,y=14+Math.floor(i/4)*62;if(i===5)continue;g+=`<rect x="${x}" y="${y}" width="36" height="36" rx="9" style="fill:#d9dce2"/>`}
+  const s4=`<svg viewBox="0 0 200 150">${g}<g transform="translate(58 70) scale(.82)">${bag}</g><rect x="53" y="65" width="46" height="46" rx="12" ${H}/>${T(76,128,11,700,'おくすり','text-anchor="middle"')}</svg>`;
+  return [[s1,'右下の「…」をタップ'],[s2,'「共有」をタップ'],[s3,"「ホーム画面に追加」→「追加」"],[s4,'アイコンから開く']];
+}
+const isStandalone=()=>navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const BAGI='<svg viewBox="0 0 44 44"><rect width="44" height="44" rx="11" fill="#e6f4ec"/><rect x="10" y="6" width="24" height="33" rx="2" fill="#fff" stroke="#2e8b57" stroke-width="2"/><rect x="11" y="7" width="22" height="7" fill="#2e8b57"/><text x="22" y="30" text-anchor="middle" font-size="6.6" font-weight="700" fill="#2e8b57">くすり</text></svg>';
+function renderA2(){
+  let hide=false;try{hide=localStorage.getItem('okusuri.a2hs')==='x'}catch(e){}
+  if(isStandalone()||inFrame||hide){$('a2hs').innerHTML='';return}
+  $('a2hs').innerHTML=`<div class="a2">${BAGI}<div><b>ホーム画面に追加がおすすめ</b>アプリのように開けて、記録も残りやすくなります<br><button class="lk" id="a2go">追加のしかたを見る</button></div><button class="cl" id="a2x" aria-label="閉じる"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+  $('a2go').onclick=guideSheet;
+  $('a2x').onclick=()=>{try{localStorage.setItem('okusuri.a2hs','x')}catch(e){}renderA2()};
+}
+function guideSheet(){
+  const body=isIOS?`<div class="gd">${guideSteps('var(--pri)').map((s,i)=>`<figure>${s[0]}<figcaption><b>${i+1}</b>${s[1]}</figcaption></figure>`).join('')}</div>
+    <p class="note">iOSのバージョンによっては、画面の下にある共有ボタン（四角から矢印が出たマーク）から「ホーム画面に追加」を選びます。</p>`
+    :`<ol style="padding-left:1.4em;margin:14px 0 0;line-height:1.9"><li>右上の「︙」メニューをタップ</li><li>「ホーム画面に追加」または「アプリをインストール」を選ぶ</li><li>「追加」をタップ</li></ol>`;
+  openSheet(`<h3>ホーム画面に追加するには</h3>${body}<p class="note">追加したら、いつもホーム画面のアイコンから開いてください。ブラウザで開いたときとは、記録が別々に保存されます。</p><div class="acts"><button class="btn" data-x>閉じる</button></div>`);
+}
 function openSheet(html){
   $('ovRoot').innerHTML=`<div class="ov"><div class="sh" role="dialog" aria-modal="true">${html}</div></div>`;
   const ov=document.querySelector('.ov');
@@ -493,7 +548,7 @@ sumObs.observe($('sumMark'));
 let lastDay=today();
 setInterval(()=>{const t=today();if(t!==lastDay){if(cur===lastDay)cur=t;lastDay=t}if(view==='today')renderToday()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){const t=today();if(t!==lastDay){if(cur===lastDay)cur=t;lastDay=t}renderAll()}});
-applyTheme();renderAll();
+applyTheme();renderAll();renderA2();
 }
 </script>
 </body>
