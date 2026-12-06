@@ -165,6 +165,8 @@ h2{font-size:15px;color:var(--mut);margin:28px 0 10px;display:flex;align-items:c
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .acts{display:flex;gap:10px;margin-top:26px;flex-wrap:wrap}
 .acts .btn{flex:1}
+.nq{display:grid;grid-template-columns:minmax(0,1fr) 8.5em;gap:10px}
+.qt{font-size:.8em;font-weight:500;margin-left:8px;padding:1px 9px;border-radius:10px;border:1.5px solid currentColor;opacity:.85;white-space:nowrap;vertical-align:2px}
 .err{color:var(--miss);font-size:14px;margin-top:8px}
 </style>
 <section id="v-set" class="hide">
@@ -207,6 +209,7 @@ const addDays=(k,n)=>{const d=pk(k);d.setDate(d.getDate()+n);return dk(d)};
 const between=(a,b)=>Math.round((pk(b)-pk(a))/864e5);
 const jp=k=>{const d=pk(k);return `${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`};
 const hm=t=>{const d=new Date(t);return `${d.getHours()}:${pad(d.getMinutes())}`};
+const qt=m=>m&&m.qty?`<span class="qt">${esc(m.qty)}</span>`:'';
 const uid=()=>Math.random().toString(36).slice(2,9);
 
 let S={meds:[],logs:{},prn:[]};
@@ -256,7 +259,7 @@ function renderToday(){
       const l=logOf(cur,i),key=i.m.id+'|'+s.k;
       const cls=l?'done':past?'miss':'';
       const st=l?`${hm(l.t)} 済${l.late?'（あとで記入）':''}`:past?'飲み忘れ（タップで記録）':'タップで記録';
-      return `<button class="card ${cls}" data-k="${esc(key)}" aria-pressed="${!!l}"><span class="bx">${CHECK}</span><span><span class="nm">${esc(i.m.name)}</span><span class="st">${st}</span></span></button>`;
+      return `<button class="card ${cls}" data-k="${esc(key)}" aria-pressed="${!!l}"><span class="bx">${CHECK}</span><span><span class="nm">${esc(i.m.name)}${qt(i.m)}</span><span class="st">${st}</span></span></button>`;
     }).join('')+'</div>';
   }).join('');
   renderPrn(prns);
@@ -275,7 +278,7 @@ function renderPrn(prns){
     const last=all[0],day=all.filter(r=>dk(new Date(r.t))===cur).sort((a,b)=>a.t-b.t);
     let el='まだ記録がありません';
     if(last){const e=elapsed(Date.now()-last.t);el=e?`前回から <b>${e}</b>（${hm(last.t)}）`:`前回 ${jp(dk(new Date(last.t)))} ${hm(last.t)}`}
-    return `<div class="prn"><div class="top"><span class="nm">${esc(m.name)}</span><button class="btn" data-prn="${esc(m.id)}">${isT?'飲んだ':'記録を追加'}</button></div><div class="el">${el}</div>${day.length?`<ul class="pl">${day.map(r=>`<li><button data-rid="${esc(r.rid)}"><span class="tm">${hm(r.t)}</span><span class="${r.memo?'':'mut'}">${r.memo?esc(r.memo):'理由を書く'}</span></button></li>`).join('')}</ul><div class="note" style="margin-top:6px">タップすると理由の記入や取り消しができます</div>`:''}</div>`;
+    return `<div class="prn"><div class="top"><span class="nm">${esc(m.name)}${qt(m)}</span><button class="btn" data-prn="${esc(m.id)}">${isT?'飲んだ':'記録を追加'}</button></div><div class="el">${el}</div>${day.length?`<ul class="pl">${day.map(r=>`<li><button data-rid="${esc(r.rid)}"><span class="tm">${hm(r.t)}</span><span class="${r.memo?'':'mut'}">${r.memo?esc(r.memo):'理由を書く'}</span></button></li>`).join('')}</ul><div class="note" style="margin-top:6px">タップすると理由の記入や取り消しができます</div>`:''}</div>`;
   }).join('');
 }
 
@@ -305,7 +308,7 @@ document.addEventListener('animationend',e=>e.target.classList.remove('enter','f
 function prnSheet(rec,isNew){
   const m=S.meds.find(x=>x.id===rec.id),d0=new Date(rec.t);
   const recent=[...new Set(S.prn.filter(x=>x.id===rec.id&&x.memo&&x.rid!==rec.rid).sort((a,b)=>b.t-a.t).map(x=>x.memo))].slice(0,6);
-  openSheet(`<h3>${esc(m?m.name:'')}</h3><div class="note" style="margin:0">${esc(jp(dk(d0)))}</div>
+  openSheet(`<h3>${esc(m?m.name:'')}${m?qt(m):''}</h3><div class="note" style="margin:0">${esc(jp(dk(d0)))}</div>
   <label class="fl" for="tm">飲んだ時刻</label><input class="inp" type="time" id="tm" value="${pad(d0.getHours())}:${pad(d0.getMinutes())}">
   <label class="fl" for="mm">飲んだ理由（備考）</label><input class="inp" id="mm" value="${esc(rec.memo||'')}" placeholder="例：頭痛、生理痛" autocomplete="off">
   ${recent.length?`<div class="chips" id="rc">${recent.map(s=>`<button type="button" class="chip" data-memo="${esc(s)}">${esc(s)}</button>`).join('')}</div>`:''}
@@ -351,7 +354,7 @@ const desc=m=>{
   return `${dy}　${sl}${m.end?`　${pk(m.end).getMonth()+1}/${pk(m.end).getDate()}まで`:''}`;
 };
 function renderSet(){
-  $('medList').innerHTML=S.meds.length?S.meds.map(m=>`<button class="mc" data-ed="${esc(m.id)}"><div><b>${esc(m.name)}</b><span>${esc(desc(m))}</span></div><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>`).join(''):`<p class="note">まだ登録がありません。</p>`;
+  $('medList').innerHTML=S.meds.length?S.meds.map(m=>`<button class="mc" data-ed="${esc(m.id)}"><div><b>${esc(m.name)}${qt(m)}</b><span>${esc(desc(m))}</span></div><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>`).join(''):`<p class="note">まだ登録がありません。</p>`;
 }
 $('medList').addEventListener('click',e=>{const b=e.target.closest('[data-ed]');if(b)editor(S.meds.find(m=>m.id===b.dataset.ed))});
 $('addMed').onclick=()=>editor(null);
@@ -361,7 +364,7 @@ function editor(src){
   const seg=(attr,opts,val)=>`<div class="seg">${opts.map(([v,l])=>`<button type="button" data-${attr}="${v}" aria-pressed="${Array.isArray(val)?val.includes(v):val===v}">${l}</button>`).join('')}</div>`;
   const draw=()=>{
     openSheet(`<h3>${src?'薬を編集':'薬を追加'}</h3>
-    <label class="fl" for="nm">薬の名前</label><input class="inp" id="nm" value="${esc(m.name)}" placeholder="例：朝の薬、ビタミン" autocomplete="off">
+    <div class="nq"><div><label class="fl" for="nm">薬の名前</label><input class="inp" id="nm" value="${esc(m.name)}" placeholder="例：朝の薬、ビタミン" autocomplete="off"></div><div><label class="fl" for="qt">量（なくてもOK）</label><input class="inp" id="qt" value="${esc(m.qty||'')}" placeholder="例：1錠" autocomplete="off"></div></div>
     <span class="fl">飲み方</span>${seg('ty',[['reg','決まった時間に飲む'],['prn','必要なときだけ']],m.type)}
     ${m.type==='reg'?`<span class="fl">飲むタイミング（複数選べます）</span>${seg('sl',SLOTS.map(s=>[s.k,s.n]),m.slots)}
     <span class="fl">飲む日</span>${seg('md',[['daily','毎日'],['week','曜日を決める'],['every','◯日ごと']],m.mode)}
@@ -372,7 +375,7 @@ function editor(src){
     <div class="err" id="er"></div>
     <div class="acts"><button class="btn ghost" data-x>やめる</button><button class="btn" id="sv">保存する</button></div>
     ${src?`<div class="acts" style="margin-top:12px"><button class="btn ghost" id="dl" style="border-color:var(--miss);color:var(--miss)">この薬を削除</button></div>`:''}`);
-    const grab=()=>{m.name=$('nm').value;if($('sd')){m.start=$('sd').value||today();m.end=$('ed').value;if($('ev'))m.every=+$('ev').value}};
+    const grab=()=>{m.name=$('nm').value;m.qty=$('qt').value.trim();if($('sd')){m.start=$('sd').value||today();m.end=$('ed').value;if($('ev'))m.every=+$('ev').value}};
     const sh=document.querySelector('.sh');
     sh.addEventListener('click',e=>{
       const b=e.target.closest('[data-ty],[data-sl],[data-md],[data-wk]');if(!b)return;grab();
@@ -414,7 +417,7 @@ function toast(msg,label,fn){
 
 function loadDemo(){
   const t=today(),st=addDays(t,-20);
-  S.meds=[{id:'d1',name:'朝晩の薬（見本）',type:'reg',slots:['am','pm'],mode:'daily',week:[],every:2,start:st,end:''},{id:'d2',name:'寝る前の薬（見本）',type:'reg',slots:['bed'],mode:'daily',week:[],every:2,start:st,end:''},{id:'d3',name:'痛み止め（見本）',type:'prn',slots:[],mode:'daily',week:[],every:2,start:st,end:''}];
+  S.meds=[{id:'d1',name:'朝晩の薬（見本）',qty:'1錠',type:'reg',slots:['am','pm'],mode:'daily',week:[],every:2,start:st,end:''},{id:'d2',name:'寝る前の薬（見本）',type:'reg',slots:['bed'],mode:'daily',week:[],every:2,start:st,end:''},{id:'d3',name:'痛み止め（見本）',qty:'1錠',type:'prn',slots:[],mode:'daily',week:[],every:2,start:st,end:''}];
   S.logs={};S.prn=[];
   for(let i=20;i>=1;i--){
     const k=addDays(t,-i),day=S.logs[k]={},base=pk(k).getTime();
