@@ -20,7 +20,7 @@
    PICTURE: 今日の時間帯ごとの大きなカード自体が絵
    COLOUR and TYPE: 白地、深い青を「済」、朱色を「飲み忘れ」だけに。Zen Maru Gothic
    LAYOUT: 1カラム、下にタブ。押す場所は大きく */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#11151c);--card:light-dark(#f4f4f2,#1b2029);--ink:light-dark(#1b2130,#eef1f6);--mut:light-dark(#646b78,#9aa3b2);--pri:light-dark(#2456c9,#7aa0ff);--on:light-dark(#ffffff,#0d1422);--miss:light-dark(#cf3f32,#ff8577);--line:light-dark(#e1e3e8,#2a313d);--soft:light-dark(#e8eefb,#1c2740)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#11151c);--card:light-dark(#f4f4f2,#1b2029);--ink:light-dark(#1b2130,#eef1f6);--mut:light-dark(#646b78,#9aa3b2);--pri:light-dark(#2456c9,#7aa0ff);--on:light-dark(#ffffff,#0d1422);--miss:light-dark(#cf3f32,#ff8577);--line:light-dark(#e1e3e8,#2a313d);--soft:color-mix(in srgb,var(--pri) 12%,var(--bg))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{touch-action:manipulation}
@@ -150,6 +150,10 @@ h2{font-size:15px;color:var(--mut);margin:28px 0 10px;display:flex;align-items:c
 </section>
 
 <style>
+.sw{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sw button{min-height:64px;border-radius:16px;background:var(--card);display:flex;align-items:center;gap:8px;padding:0 10px;white-space:nowrap;border:2px solid transparent;font-size:15px}
+.sw button[aria-pressed=true]{border-color:var(--ink);font-weight:700}
+.sw i{width:28px;height:28px;border-radius:50%;flex:none}
 .mc{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:var(--card);margin-bottom:10px;width:100%;text-align:left}
 .mc div{flex:1}
 .mc b{display:block;font-size:18px}
@@ -166,6 +170,7 @@ h2{font-size:15px;color:var(--mut);margin:28px 0 10px;display:flex;align-items:c
 .acts{display:flex;gap:10px;margin-top:26px;flex-wrap:wrap}
 .acts .btn{flex:1}
 .nq{display:grid;grid-template-columns:minmax(0,1fr) 8.5em;gap:10px}
+.mlx{font-weight:700;margin-right:8px;padding-right:8px;border-right:1.5px solid currentColor}
 .qt{font-size:.8em;font-weight:500;margin-left:8px;padding:1px 9px;border-radius:10px;border:1.5px solid currentColor;opacity:.85;white-space:nowrap;vertical-align:2px}
 .err{color:var(--miss);font-size:14px;margin-top:8px}
 </style>
@@ -173,6 +178,8 @@ h2{font-size:15px;color:var(--mut);margin:28px 0 10px;display:flex;align-items:c
   <h2 style="margin-top:8px">登録している薬</h2>
   <div id="medList"></div>
   <button class="btn" id="addMed" style="width:100%;margin-top:6px">薬を追加する</button>
+  <h2>アプリの色</h2>
+  <div class="sw" id="themes"></div>
   <p class="note">記録はこのスマホの中に保存されます。</p>
 </section>
 
@@ -209,7 +216,10 @@ const addDays=(k,n)=>{const d=pk(k);d.setDate(d.getDate()+n);return dk(d)};
 const between=(a,b)=>Math.round((pk(b)-pk(a))/864e5);
 const jp=k=>{const d=pk(k);return `${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）`};
 const hm=t=>{const d=new Date(t);return `${d.getHours()}:${pad(d.getMinutes())}`};
+const MEAL=[['before','食前'],['after','食後'],['between','食間'],['','関係なし']];
+const mealN=m=>(MEAL.find(x=>x[0]===(m.meal||''))||['',''])[1];
 const qt=m=>m&&m.qty?`<span class="qt">${esc(m.qty)}</span>`:'';
+const mp=m=>m&&m.meal?`<b class="mlx">${mealN(m)}</b>`:'';
 const uid=()=>Math.random().toString(36).slice(2,9);
 
 let S={meds:[],logs:{},prn:[]};
@@ -259,7 +269,7 @@ function renderToday(){
       const l=logOf(cur,i),key=i.m.id+'|'+s.k;
       const cls=l?'done':past?'miss':'';
       const st=l?`${hm(l.t)} 済${l.late?'（あとで記入）':''}`:past?'飲み忘れ（タップで記録）':'タップで記録';
-      return `<button class="card ${cls}" data-k="${esc(key)}" aria-pressed="${!!l}"><span class="bx">${CHECK}</span><span><span class="nm">${esc(i.m.name)}${qt(i.m)}</span><span class="st">${st}</span></span></button>`;
+      return `<button class="card ${cls}" data-k="${esc(key)}" aria-pressed="${!!l}"><span class="bx">${CHECK}</span><span><span class="nm">${esc(i.m.name)}${qt(i.m)}</span><span class="st">${mp(i.m)}${st}</span></span></button>`;
     }).join('')+'</div>';
   }).join('');
   renderPrn(prns);
@@ -278,7 +288,7 @@ function renderPrn(prns){
     const last=all[0],day=all.filter(r=>dk(new Date(r.t))===cur).sort((a,b)=>a.t-b.t);
     let el='まだ記録がありません';
     if(last){const e=elapsed(Date.now()-last.t);el=e?`前回から <b>${e}</b>（${hm(last.t)}）`:`前回 ${jp(dk(new Date(last.t)))} ${hm(last.t)}`}
-    return `<div class="prn"><div class="top"><span class="nm">${esc(m.name)}${qt(m)}</span><button class="btn" data-prn="${esc(m.id)}">${isT?'飲んだ':'記録を追加'}</button></div><div class="el">${el}</div>${day.length?`<ul class="pl">${day.map(r=>`<li><button data-rid="${esc(r.rid)}"><span class="tm">${hm(r.t)}</span><span class="${r.memo?'':'mut'}">${r.memo?esc(r.memo):'理由を書く'}</span></button></li>`).join('')}</ul><div class="note" style="margin-top:6px">タップすると理由の記入や取り消しができます</div>`:''}</div>`;
+    return `<div class="prn"><div class="top"><span class="nm">${esc(m.name)}${qt(m)}</span><button class="btn" data-prn="${esc(m.id)}">${isT?'飲んだ':'記録を追加'}</button></div><div class="el">${mp(m)}${el}</div>${day.length?`<ul class="pl">${day.map(r=>`<li><button data-rid="${esc(r.rid)}"><span class="tm">${hm(r.t)}</span><span class="${r.memo?'':'mut'}">${r.memo?esc(r.memo):'理由を書く'}</span></button></li>`).join('')}</ul><div class="note" style="margin-top:6px">タップすると理由の記入や取り消しができます</div>`:''}</div>`;
   }).join('');
 }
 
@@ -348,12 +358,22 @@ $('mprev').onclick=()=>{shiftM(-1);play([$('mlabel'),$('cal')],'fromL')};
 $('mnext').onclick=()=>{if(month<today().slice(0,7)){shiftM(1);play([$('mlabel'),$('cal')],'fromR')}};
 
 const desc=m=>{
-  if(m.type==='prn')return '必要なときだけ';
+  const mt=m.meal?`　${mealN(m)}`:'';
+  if(m.type==='prn')return '必要なときだけ'+mt;
   const sl=SLOTS.filter(s=>m.slots.includes(s.k)).map(s=>s.n).join('・');
   const dy=m.mode==='week'?'毎週 '+m.week.slice().sort().map(i=>WD[i]).join('・'):m.mode==='every'?`${m.every}日ごと`:'毎日';
-  return `${dy}　${sl}${m.end?`　${pk(m.end).getMonth()+1}/${pk(m.end).getDate()}まで`:''}`;
+  return `${dy}　${sl}${mt}${m.end?`　${pk(m.end).getMonth()+1}/${pk(m.end).getDate()}まで`:''}`;
 };
+const THEMES=[['blue','青','#2456c9','#7aa0ff'],['green','緑','#2e8b57','#6fd39b'],['teal','青緑','#0e7f86','#5ed0d6'],['pink','ピンク','#c9426a','#ff8fb0'],['purple','紫','#6a48b8','#b49bff'],['ink','墨','#3a4150','#c5cbd6']];
+function applyTheme(){
+  const t=THEMES.find(x=>x[0]===S.theme)||THEMES[0];
+  document.documentElement.style.setProperty('--pri',`light-dark(${t[2]},${t[3]})`);
+  const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=t[2];
+}
+$('themes').addEventListener('click',e=>{const b=e.target.closest('[data-th]');if(!b)return;S.theme=b.dataset.th;save();applyTheme();renderSet()});
 function renderSet(){
+  const cur=S.theme||'blue';
+  $('themes').innerHTML=THEMES.map(t=>`<button data-th="${t[0]}" aria-pressed="${t[0]===cur}"><i style="background:light-dark(${t[2]},${t[3]})"></i>${t[1]}</button>`).join('');
   $('medList').innerHTML=S.meds.length?S.meds.map(m=>`<button class="mc" data-ed="${esc(m.id)}"><div><b>${esc(m.name)}${qt(m)}</b><span>${esc(desc(m))}</span></div><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>`).join(''):`<p class="note">まだ登録がありません。</p>`;
 }
 $('medList').addEventListener('click',e=>{const b=e.target.closest('[data-ed]');if(b)editor(S.meds.find(m=>m.id===b.dataset.ed))});
@@ -365,6 +385,7 @@ function editor(src){
   const draw=()=>{
     openSheet(`<h3>${src?'薬を編集':'薬を追加'}</h3>
     <div class="nq"><div><label class="fl" for="nm">薬の名前</label><input class="inp" id="nm" value="${esc(m.name)}" placeholder="例：朝の薬、ビタミン" autocomplete="off"></div><div><label class="fl" for="qt">量（なくてもOK）</label><input class="inp" id="qt" value="${esc(m.qty||'')}" placeholder="例：1錠" autocomplete="off"></div></div>
+    <span class="fl">食事との関係</span>${seg('ml',MEAL,m.meal||'')}
     <span class="fl">飲み方</span>${seg('ty',[['reg','決まった時間に飲む'],['prn','必要なときだけ']],m.type)}
     ${m.type==='reg'?`<span class="fl">飲むタイミング（複数選べます）</span>${seg('sl',SLOTS.map(s=>[s.k,s.n]),m.slots)}
     <span class="fl">飲む日</span>${seg('md',[['daily','毎日'],['week','曜日を決める'],['every','◯日ごと']],m.mode)}
@@ -378,7 +399,8 @@ function editor(src){
     const grab=()=>{m.name=$('nm').value;m.qty=$('qt').value.trim();if($('sd')){m.start=$('sd').value||today();m.end=$('ed').value;if($('ev'))m.every=+$('ev').value}};
     const sh=document.querySelector('.sh');
     sh.addEventListener('click',e=>{
-      const b=e.target.closest('[data-ty],[data-sl],[data-md],[data-wk]');if(!b)return;grab();
+      const b=e.target.closest('[data-ty],[data-sl],[data-md],[data-wk],[data-ml]');if(!b)return;grab();
+      if(b.dataset.ml!==undefined)m.meal=b.dataset.ml;
       if(b.dataset.ty)m.type=b.dataset.ty;
       if(b.dataset.sl){const k=b.dataset.sl;m.slots=m.slots.includes(k)?m.slots.filter(x=>x!==k):[...m.slots,k]}
       if(b.dataset.md)m.mode=b.dataset.md;
@@ -417,7 +439,7 @@ function toast(msg,label,fn){
 
 function loadDemo(){
   const t=today(),st=addDays(t,-20);
-  S.meds=[{id:'d1',name:'朝晩の薬（見本）',qty:'1錠',type:'reg',slots:['am','pm'],mode:'daily',week:[],every:2,start:st,end:''},{id:'d2',name:'寝る前の薬（見本）',type:'reg',slots:['bed'],mode:'daily',week:[],every:2,start:st,end:''},{id:'d3',name:'痛み止め（見本）',qty:'1錠',type:'prn',slots:[],mode:'daily',week:[],every:2,start:st,end:''}];
+  S.meds=[{id:'d1',name:'朝晩の薬（見本）',qty:'1錠',meal:'after',type:'reg',slots:['am','pm'],mode:'daily',week:[],every:2,start:st,end:''},{id:'d2',name:'寝る前の薬（見本）',type:'reg',slots:['bed'],mode:'daily',week:[],every:2,start:st,end:''},{id:'d3',name:'痛み止め（見本）',qty:'1錠',type:'prn',slots:[],mode:'daily',week:[],every:2,start:st,end:''}];
   S.logs={};S.prn=[];
   for(let i=20;i>=1;i--){
     const k=addDays(t,-i),day=S.logs[k]={},base=pk(k).getTime();
@@ -446,7 +468,7 @@ sumObs.observe($('sumMark'));
 let lastDay=today();
 setInterval(()=>{const t=today();if(t!==lastDay){if(cur===lastDay)cur=t;lastDay=t}if(view==='today')renderToday()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){const t=today();if(t!==lastDay){if(cur===lastDay)cur=t;lastDay=t}renderAll()}});
-renderAll();
+applyTheme();renderAll();
 }
 </script>
 </body>
