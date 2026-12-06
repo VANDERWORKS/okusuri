@@ -83,6 +83,7 @@ h2{font-size:15px;color:var(--mut);margin:28px 0 10px;display:flex;align-items:c
 .card.done .bx{border-color:var(--on);background:var(--on);color:var(--pri)}
 .card.done .bx svg{opacity:1}
 .card.done .st{color:var(--on);opacity:.85}
+.card .ed{margin-left:10px;text-decoration:underline;font-size:13px;opacity:.85;white-space:nowrap}
 .card.miss{border-color:var(--miss)}
 .card.miss .st{color:var(--miss);font-weight:700}
 .prn{padding:16px 18px;border-radius:18px;background:var(--card);margin-bottom:10px}
@@ -268,7 +269,7 @@ function renderToday(){
     return `<div class="slot s-${s.k}"><h2><span class="tag"><svg class="i" viewBox="0 0 24 24">${s.ic}</svg>${s.n}</span></h2>`+g.map(i=>{
       const l=logOf(cur,i),key=i.m.id+'|'+s.k;
       const cls=l?'done':past?'miss':'';
-      const st=l?`${hm(l.t)} 済${l.late?'（あとで記入）':''}`:past?'飲み忘れ（タップで記録）':'タップで記録';
+      const st=l?`${hm(l.t)} 済${l.late?'（あとで記入）':''}<span class="ed">時刻を変える</span>`:past?'飲み忘れ（タップで記録）':'タップで記録';
       return `<button class="card ${cls}" data-k="${esc(key)}" aria-pressed="${!!l}"><span class="bx">${CHECK}</span><span><span class="nm">${esc(i.m.name)}${qt(i.m)}</span><span class="st">${mp(i.m)}${st}</span></span></button>`;
     }).join('')+'</div>';
   }).join('');
@@ -295,9 +296,30 @@ function renderPrn(prns){
 $('slots').addEventListener('click',e=>{
   const b=e.target.closest('.card');if(!b)return;
   const k=b.dataset.k,day=(S.logs[cur]=S.logs[cur]||{});
-  if(day[k]){const old=day[k],at=cur;delete day[k];save();renderToday();toast('取り消しました','元に戻す',()=>{(S.logs[at]=S.logs[at]||{})[k]=old;save();renderToday()})}
-  else{day[k]={t:Date.now(),late:cur!==today()};save();renderToday()}
+  const at=cur;
+  if(day[k]){doseSheet(at,k);return}
+  let t=Date.now();
+  if(at!==today()){const d=pk(at);d.setHours(DEFH[k.split('|')[1]]||12,0,0,0);t=d.getTime()}
+  day[k]={t,late:at!==today()};save();renderToday();
+  toast(`${hm(t)} に記録しました`,'時刻を変える',()=>doseSheet(at,k));
 });
+const DEFH={am:8,noon:12,pm:19,bed:22};
+function doseSheet(at,k){
+  const rec=(S.logs[at]||{})[k];if(!rec)return;
+  const[id,sk]=k.split('|'),m=S.meds.find(x=>x.id===id),sl=SLOTS.find(x=>x.k===sk),d0=new Date(rec.t);
+  openSheet(`<h3>${esc(m?m.name:'')}${m?qt(m):''}</h3><div class="note" style="margin:0">${esc(jp(at))}　${sl?sl.n:''}</div>
+  <label class="fl" for="dt">飲んだ時刻</label><input class="inp" type="time" id="dt" value="${pad(d0.getHours())}:${pad(d0.getMinutes())}">
+  <div class="acts"><button class="btn ghost" data-x>やめる</button><button class="btn" id="dOk">保存する</button></div>
+  <div class="acts" style="margin-top:12px"><button class="btn ghost" id="dDel" style="border-color:var(--miss);color:var(--miss)">この記録を取り消す</button></div>`);
+  $('dOk').onclick=()=>{
+    const v=$('dt').value;if(v){const[h,mi]=v.split(':').map(Number);const d=pk(at);d.setHours(h,mi,0,0);rec.t=d.getTime()}
+    save();closeSheet();renderToday();
+  };
+  $('dDel').onclick=()=>{
+    delete S.logs[at][k];save();closeSheet();renderToday();
+    toast('取り消しました','元に戻す',()=>{(S.logs[at]=S.logs[at]||{})[k]=rec;save();renderToday()});
+  };
+}
 S.prn.forEach(r=>{if(!r.rid)r.rid=uid();if(r.memo==null)r.memo=''});
 $('prnBox').addEventListener('click',e=>{
   const a=e.target.closest('[data-prn]'),r=e.target.closest('[data-rid]');
